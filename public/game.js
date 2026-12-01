@@ -550,6 +550,7 @@ if (MODE === 'online' && !window.io) {
     if (!msg || !msg.type) return;
     if (msg.type === 'move') upsertOther(msg.id, msg.name, msg.x, msg.y, msg.z, msg.yaw);
     else if (msg.type === 'block') applyRemoteBlock(msg.x, msg.y, msg.z, msg.b);
+    else if (msg.type === 'world') applyServerWorld(msg.edits || {});
     else if (msg.type === 'chat') addMessage(msg.name, msg.text);
     else if (msg.type === 'leave') removeOther(msg.id);
   });
@@ -577,6 +578,25 @@ function applyRemoteBlock(x, y, z, b) {
   if (!inWorld(x, y, z)) return;
   setBlockRaw(x, y, z, b);
   rebuildAround(x, y, z);
+  if (MODE === 'online') { serverBlocks++; updateWorldInfo(); }
+}
+
+// عالم السيرفر يأتي كاملاً من الخادم — لا يُقرأ من ذاكرة الجهاز
+function applyServerWorld(snapshot) {
+  let applied = 0;
+  Object.keys(snapshot).forEach(k => {
+    const [x, y, z] = k.split(',').map(Number);
+    const b = snapshot[k];
+    if (!inWorld(x, y, z) || typeof b !== 'number') return;
+    setBlockRaw(x, y, z, b);
+    rebuildAround(x, y, z);
+    applied++;
+  });
+  serverBlocks = applied;
+  updateWorldInfo();
+  addMessage('', applied
+    ? `عالم السيرفر جاهز — ${applied} مكعب معدّل من الخادم`
+    : 'عالم السيرفر جاهز — لم يبنِ أحد شيئاً بعد');
 }
 
 function editBlock(x, y, z, b, broadcast) {
@@ -585,7 +605,10 @@ function editBlock(x, y, z, b, broadcast) {
   setBlockRaw(x, y, z, b);
   rebuildAround(x, y, z);
   saveEdits(x, y, z, b);
-  if (broadcast && socket && socket.connected) socket.emit('game:data', { type: 'block', x, y, z, b });
+  if (broadcast && socket && socket.connected) {
+    socket.emit('game:data', { type: 'block', x, y, z, b });
+    if (MODE === 'online') { serverBlocks++; updateWorldInfo(); }
+  }
   return true;
 }
 
@@ -645,12 +668,25 @@ const highlight = new THREE.LineSegments(
 highlight.visible = false;
 scene.add(highlight);
 
-/* ================= الحفظ المحلي ================= */
-const SAVE_KEY = 'craft_world_v1';
+/* ================= الحفظ ================= */
+// لكل وضع تخزينه الخاص: عالم الفردي على جهازك فقط، وعالم السيرفر على الخادم فقط.
+// لا يشتركان في أي مفتاح، فلا تتسرّب الأبنية بين الوضعين.
+const SAVE_KEY = MODE === 'online' ? 'craft_world_server_cache_v1' : 'craft_world_solo_v1';
 let edits = {};
+let serverBlocks = 0;
+
+function updateWorldInfo() {
+  const el = document.getElementById('worldInfo');
+  if (!el) return;
+  el.textContent = MODE === 'online'
+    ? `عالم السيرفر — ${serverBlocks} مكعب معدّل (محفوظ على الخادم، منفصل عن الفردي)`
+    : `عالمك الفردي — ${Object.keys(edits).length} مكعب معدّل (محفوظ على جهازك فقط)`;
+}
 
 function saveEdits(x, y, z, b) {
+  if (MODE === 'online') return; // عالم السيرفر يُحفظ على الخادم فقط
   edits[`${x},${y},${z}`] = b;
+  updateWorldInfo();
   scheduleSave();
 }
 let saveTimer = null;
@@ -659,6 +695,7 @@ function scheduleSave() {
   saveTimer = setTimeout(saveNow, 1200);
 }
 function saveNow() {
+  if (MODE === 'online') return false; // لا يُخزَّن عالم السيرفر على الجهاز
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       edits,
@@ -672,6 +709,7 @@ function saveNow() {
   } catch (err) { return false; }
 }
 function loadSave() {
+  if (MODE === 'online') return false; // عالم السيرفر يأتي من الخادم فقط
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
@@ -706,6 +744,10 @@ document.getElementById('btnResume').addEventListener('click', () => {
   if (!touchMode) canvasEl.requestPointerLock();
 });
 document.getElementById('btnSave').addEventListener('click', () => {
+  if (MODE === 'online') {
+    addMessage('', 'عالم السيرفر يُحفظ على الخادم تلقائياً — لا يُخزَّن على جهازك');
+    return;
+  }
   const ok = saveNow();
   addMessage('', ok ? 'تم حفظ العالم على جهازك' : 'تعذّر الحفظ في هذا المتصفح');
 });
@@ -821,6 +863,7 @@ window.__craft = {
 
 generateWorld(1);
 if (!loadSave()) spawnPlayer();
+updateWorldInfo();
 for (let cx = 0; cx < WX; cx++) for (let cz = 0; cz < WZ; cz++) buildChunk(cx, cz);
 spawnPlayerIfFloating();
 buildHotbar();
