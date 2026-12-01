@@ -3,114 +3,115 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Craft — شاشة البداية</title>
+<title>Craft — اختر طريقة اللعب</title>
 <style>
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%}
+  html,body{margin:0;min-height:100%}
   body{
-    display:flex;align-items:center;justify-content:center;
     font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
-    background:linear-gradient(180deg,#79bde8 0%,#9fd0ef 45%,#7ec850 45%,#4e9a2f 100%);
-    color:#fff;padding:24px;
+    background:linear-gradient(180deg,#79bde8 0%,#9fd0ef 42%,#7ec850 42%,#4e9a2f 100%);
+    color:#fff;padding:22px;display:flex;align-items:center;justify-content:center;
   }
-  .card{
-    width:min(420px,100%);background:#17212be6;border:2px solid #ffffff44;
-    border-radius:22px;padding:26px 22px 22px;box-shadow:0 18px 40px #0006;
-    text-align:center;backdrop-filter:blur(6px);
+  .wrap{width:min(760px,100%)}
+  h1{margin:0 0 2px;font-size:30px;text-align:center;text-shadow:0 2px 6px #0004}
+  .sub{margin:0 0 18px;font-size:13.5px;text-align:center;opacity:.85}
+
+  .modes{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:620px){.modes{grid-template-columns:1fr}}
+
+  .mode{
+    display:flex;flex-direction:column;gap:8px;text-decoration:none;color:#fff;
+    background:#17212be6;border:2px solid #ffffff33;border-radius:20px;padding:20px 18px;
+    box-shadow:0 16px 36px #0005;backdrop-filter:blur(6px);
+    transition:transform .08s ease,border-color .15s ease;
   }
-  h1{margin:0 0 4px;font-size:34px;letter-spacing:1px}
-  .sub{margin:0 0 22px;font-size:14px;opacity:.75}
-  .btn{
-    display:flex;align-items:center;justify-content:center;gap:10px;
-    width:100%;padding:16px 18px;margin-bottom:12px;border:0;border-radius:14px;
-    font-size:18px;font-weight:700;font-family:inherit;cursor:pointer;
-    color:#fff;transition:transform .08s ease,filter .15s ease;
+  .mode:active{transform:scale(.99)}
+  .mode.solo:hover{border-color:#6ee06e}
+  .mode.srv:hover{border-color:#7db6ff}
+  .mode .tag{font-size:11.5px;letter-spacing:.5px;opacity:.7}
+  .mode h2{margin:0;font-size:22px;display:flex;align-items:center;gap:8px}
+  .mode p{margin:0;font-size:13px;line-height:1.7;opacity:.82;flex:1}
+  .go{
+    margin-top:6px;padding:13px;border-radius:12px;text-align:center;font-weight:800;font-size:16px;
+    box-shadow:inset 0 -4px 0 #0003;
   }
-  .btn:active{transform:scale(.985)}
-  .btn[disabled]{opacity:.55;cursor:not-allowed}
-  .btn-offline{background:linear-gradient(180deg,#4e9a2f,#3d7a25);box-shadow:inset 0 -4px 0 #0003}
-  .btn-online{background:linear-gradient(180deg,#2f6fd0,#2456a3);box-shadow:inset 0 -4px 0 #0003}
-  .btn{text-decoration:none}
-  .btn-download{background:linear-gradient(180deg,#8a5cf6,#6d3fd4);box-shadow:inset 0 -4px 0 #0003}
-  .btn-zip{background:#ffffff1f;border:2px solid #ffffff33;box-shadow:none}
-  .dl-hint{margin:-2px 0 6px;font-size:12px;opacity:.65}
-  .btn .icon{font-size:20px}
-  .status{margin-top:14px;font-size:13px;opacity:.85;min-height:18px;line-height:1.6}
-  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b6b;margin-inline-end:6px;vertical-align:middle}
+  .solo .go{background:linear-gradient(180deg,#4e9a2f,#3d7a25)}
+  .srv .go{background:linear-gradient(180deg,#2f6fd0,#2456a3)}
+
+  .status{margin-top:2px;font-size:12px;opacity:.9;display:flex;align-items:center;gap:6px}
+  .dot{width:8px;height:8px;border-radius:50%;background:#ff6b6b;display:inline-block}
   .dot.on{background:#6ee06e}
-  .note{margin-top:14px;font-size:12.5px;line-height:1.7;background:#ffffff14;border:1px solid #ffffff22;border-radius:12px;padding:10px 12px;opacity:.9}
+
+  .downloads{margin-top:18px;background:#17212bcc;border:2px solid #ffffff22;border-radius:18px;padding:16px}
+  .downloads h3{margin:0 0 10px;font-size:15px;opacity:.9}
+  .dl{display:flex;gap:10px;flex-wrap:wrap}
+  .dl a{
+    flex:1 1 220px;text-align:center;text-decoration:none;color:#fff;font-weight:700;font-size:14px;
+    padding:13px;border-radius:12px;background:#ffffff18;border:2px solid #ffffff2e;
+  }
+  .dl a.p{background:linear-gradient(180deg,#8a5cf6,#6d3fd4);border-color:#ffffff33}
+  .hint{margin:10px 0 0;font-size:12px;line-height:1.7;opacity:.7}
 </style>
 </head>
 <body>
-  <main class="card">
+  <div class="wrap">
     <h1>Craft</h1>
-    <p class="sub">اختر طريقة اللعب</p>
+    <p class="sub">وضعان منفصلان تماماً — اختر ما تريد</p>
 
-    <button class="btn btn-offline" id="btnOffline"><span class="icon">🧱</span> العب أوفلاين</button>
-    <button class="btn btn-online" id="btnOnline"><span class="icon">🌐</span> العب أونلاين</button>
+    <div class="modes">
+      <!-- اللعب الفردي: لا سيرفر، لا إنترنت، حفظ على جهازك -->
+      <a class="mode solo" href="/single.html">
+        <span class="tag">بدون سيرفر · بدون إنترنت</span>
+        <h2>🧱 لعب فردي</h2>
+        <p>عالمك الخاص على جهازك، يُحفظ تلقائياً. لا يتصل بالسيرفر إطلاقاً ولا يوجد دردشة أو لاعبون آخرون.</p>
+        <span class="go">ابدأ اللعب الفردي</span>
+      </a>
 
-    <a class="btn btn-download" href="/download/craft-offline.html" download="craft-offline.html">
-      <span class="icon">⬇</span> تحميل اللعبة (ملف واحد)
-    </a>
-    <a class="btn btn-zip" href="/download/craft-game.zip" download="craft-game.zip">
-      <span class="icon">🗜</span> تحميل المشروع ZIP
-    </a>
-    <div class="dl-hint">الملف الأول يعمل بالنقر المزدوج بدون إنترنت ولا يحتاج سيرفر.</div>
+      <!-- السيرفر: متعدد اللاعبين -->
+      <a class="mode srv" href="/server.html">
+        <span class="tag">متعدد اللاعبين</span>
+        <h2>🌐 سيرفر</h2>
+        <p>ادخل عالم السيرفر المشترك: ترى اللاعبين الآخرين وتتكلم معهم في الدردشة، وتظهر تغييرات المكعبات للجميع.</p>
+        <span class="status"><span class="dot" id="dot"></span><span id="statusText">جاري فحص حالة السيرفر…</span></span>
+        <span class="go">ادخل السيرفر</span>
+      </a>
+    </div>
 
-    <div class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">جاري الاتصال بالسيرفر…</span></div>
-    <div class="note" id="note" hidden></div>
-  </main>
+    <div class="downloads">
+      <h3>نسخة تعمل على جهازك</h3>
+      <div class="dl">
+        <a class="p" href="/download/craft-offline.html" download="craft-offline.html">⬇ اللعبة الفردية (ملف واحد)</a>
+        <a href="/download/craft-game.zip" download="craft-game.zip">🗜 المشروع ZIP</a>
+      </div>
+      <p class="hint">ملف «اللعبة الفردية» يعمل بالنقر المزدوج بدون إنترنت وبدون سيرفر.</p>
+    </div>
+  </div>
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
 (function () {
-  var btnOffline = document.getElementById('btnOffline');
-  var btnOnline = document.getElementById('btnOnline');
   var dot = document.getElementById('dot');
   var statusText = document.getElementById('statusText');
-  var note = document.getElementById('note');
-
-  function showNote(msg) {
-    note.hidden = false;
-    note.textContent = msg;
+  if (typeof io !== 'function') {
+    statusText.textContent = 'تعذر تحميل حالة السيرفر';
+    return;
   }
-
   var socket = io({ transports: ['websocket', 'polling'] });
-
   socket.on('connect', function () {
     dot.className = 'dot on';
     statusText.textContent = 'السيرفر متصل';
   });
-
   socket.on('disconnect', function () {
     dot.className = 'dot';
     statusText.textContent = 'انقطع الاتصال بالسيرفر';
   });
-
   socket.on('connect_error', function (err) {
     dot.className = 'dot';
-    statusText.textContent = 'تعذر الاتصال بالسيرفر: ' + (err && err.message ? err.message : 'خطأ غير معروف');
+    statusText.textContent = 'تعذر الاتصال: ' + (err && err.message ? err.message : 'خطأ غير معروف');
   });
-
   socket.on('server:welcome', function (data) {
     var online = data && typeof data.online === 'number' ? data.online : 1;
     statusText.textContent = 'السيرفر متصل — ' + online + ' لاعب متصل الآن';
-  });
-
-  btnOffline.addEventListener('click', function () {
-    location.href = '/game.html?mode=offline';
-  });
-
-  btnOnline.addEventListener('click', function () {
-    if (!socket.connected) {
-      showNote('لا يوجد اتصال بالسيرفر، جاري إعادة المحاولة…');
-      socket.connect();
-      setTimeout(function () {
-        if (socket.connected) location.href = '/game.html?mode=online';
-      }, 800);
-      return;
-    }
-    location.href = '/game.html?mode=online';
   });
 })();
 </script>
