@@ -31,7 +31,12 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // صفحة معلومات السيرفر (كانت على / في النسخة الأصلية)
 app.get('/status', (req, res) => {
-  res.json({ service: 'Mukaabati public server', status: 'ok', online: io.engine.clientsCount });
+  res.json({
+    service: 'Mukaabati public server',
+    status: 'ok',
+    online: io.engine.clientsCount,
+    game: fs.existsSync(path.join(__dirname, 'public', 'game.html')) ? 'ready' : 'missing',
+  });
 });
 
 app.get('/health', (req, res) => {
@@ -87,29 +92,51 @@ io.use((socket, next) => {
   next(new Error('وضع دخول غير معروف'));
 });
 
+// اللاعبون المتصلون حالياً (الاسم والموقع) — تُستخدم لإظهار اللاعبين لمن يدخل لاحقاً
+const players = new Map();
+const num = (v) => (typeof v === 'number' && isFinite(v) ? v : 0);
+
 io.on('connection', (socket) => {
+  players.set(socket.id, { id: socket.id, name: socket.data.name, x: 0, y: 0, z: 0, yaw: 0, pos: false });
+
   socket.emit('server:welcome', { name: socket.data.name, online: io.engine.clientsCount });
+  socket.emit('players:list', Array.from(players.values()).filter((p) => p.id !== socket.id && p.pos));
+
   socket.broadcast.emit('game:data', {
-    type: 'presence',
-    action: 'join',
+    type: 'move',
     id: socket.id,
     name: socket.data.name,
+    x: 0, y: 0, z: 0, yaw: 0,
   });
 
   socket.on('game:data', (data) => {
     if (!data || typeof data !== 'object') return;
-    // تمرير أحداث اللعب والدردشة مع تحديد أقصى طول لرسالة الدردشة
-    if (data.type === 'chat' && typeof data.text === 'string') data.text = data.text.slice(0, 300);
-    socket.broadcast.emit('game:data', data);
+
+    // هوية المرسل تُضاف في السيرفر ولا يُسمح للعميل بانتحالها
+    const out = { ...data, id: socket.id, name: socket.data.name };
+    if (data.type === 'chat' && typeof data.text === 'string') out.text = data.text.slice(0, 300);
+
+    if (data.type === 'move') {
+      const p = players.get(socket.id);
+      if (p) {
+        p.x = num(data.x); p.y = num(data.y); p.z = num(data.z);
+        p.yaw = num(data.yaw); p.pos = true;
+      }
+    }
+
+    if (data.type === 'block') {
+      const x = Math.floor(num(data.x)), y = Math.floor(num.y), z = Math.floor(num.z);
+      const b = Math.floor(num(data.b));
+      if (b < 0 || b > 16) return;
+      out.x = x; out.y = y; out.z = z; out.b = b;
+    }
+
+    socket.broadcast.emit('game:data', out);
   });
 
   socket.on('disconnect', () => {
-    socket.broadcast.emit('game:data', {
-      type: 'presence',
-      action: 'leave',
-      id: socket.id,
-      name: socket.data.name,
-    });
+    players.delete(socket.id);
+    socket.broadcast.emit('game:data', { type: 'leave', id: socket.id });
   });
 });
 

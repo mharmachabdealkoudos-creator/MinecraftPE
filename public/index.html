@@ -57,24 +57,11 @@
   var dot = document.getElementById('dot');
   var statusText = document.getElementById('statusText');
   var note = document.getElementById('note');
-  var gameReady = false;
 
   function showNote(msg) {
     note.hidden = false;
     note.textContent = msg;
   }
-
-  // هل ملف اللعبة مرفوع على الخادم؟
-  fetch('/game.html', { method: 'GET', headers: { Range: 'bytes=0-0' } })
-    .then(function (r) {
-      gameReady = r.ok || r.status === 206;
-      if (!gameReady) {
-        btnOffline.disabled = true;
-        btnOnline.disabled = true;
-        showNote('ملف اللعبة game.html غير مرفوع على الخادم بعد، لذلك لا يمكن بدء اللعب. ارفع الملف ثم أعد تحميل الصفحة.');
-      }
-    })
-    .catch(function () {});
 
   var socket = io({ transports: ['websocket', 'polling'] });
 
@@ -104,7 +91,11 @@
 
   btnOnline.addEventListener('click', function () {
     if (!socket.connected) {
-      showNote('لا يوجد اتصال بالسيرفر، حاول مرة أخرى بعد لحظات.');
+      showNote('لا يوجد اتصال بالسيرفر، جاري إعادة المحاولة…');
+      socket.connect();
+      setTimeout(function () {
+        if (socket.connected) location.href = '/game.html?mode=online';
+      }, 800);
       return;
     }
     location.href = '/game.html?mode=online';
