@@ -831,6 +831,13 @@ function spawnPlayerIfFloating() {
   }
 }
 
+const menuSub = document.getElementById('menuSub');
+if (menuSub) {
+  menuSub.textContent = MODE === 'online'
+    ? 'سيرفر — عالم متعدد اللاعبين'
+    : 'لعب فردي — بدون سيرفر — عالمك محفوظ على جهازك';
+}
+
 addMessage('', MODE === 'online'
   ? 'وضع السيرفر — بانتظار الاتصال…'
   : 'لعب فردي — بدون سيرفر — عالمك محفوظ على جهازك');
