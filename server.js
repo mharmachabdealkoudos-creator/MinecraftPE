@@ -29,6 +29,26 @@ function saveAccounts() {
 
 app.use(express.static(path.join(__dirname, 'public')));
 
+// صفحتان منفصلتان: اللعب الفردي وحده، والسيرفر وحده.
+// نفس هيكل اللعبة يُقدَّم مع وضع محدد مسبقاً (data-mode) بدل تكرار الملفات.
+const GAME_SHELL = path.join(__dirname, 'public', 'game.html');
+function serveGameShell(mode) {
+  return (req, res) => {
+    fs.readFile(GAME_SHELL, 'utf8', (err, html) => {
+      if (err) return res.status(500).type('text').send('ملف اللعبة غير موجود على السيرفر');
+      res
+        .type('html')
+        .set('Cache-Control', 'no-store')
+        .send(html.replace('<html lang="ar" dir="rtl">', `<html lang="ar" dir="rtl" data-mode="${mode}">`));
+    });
+  };
+}
+
+// لعب فردي: لا يتصل بالسيرفر ولا يحمّل socket.io
+app.get('/single.html', serveGameShell('offline'));
+// سيرفر: متعدد اللاعبين والدردشة
+app.get('/server.html', serveGameShell('online'));
+
 // صفحة معلومات السيرفر (كانت على / في النسخة الأصلية)
 app.get('/status', (req, res) => {
   res.json({
@@ -41,6 +61,14 @@ app.get('/status', (req, res) => {
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', online: io.engine.clientsCount });
+});
+
+// توافق للخلف: /game.html?mode=online|offline
+app.get('/game.html', (req, res, next) => {
+  const q = String(req.query.mode || '').toLowerCase();
+  if (q === 'online' || q === 'server' || q === 'multiplayer') return serveGameShell('online')(req, res);
+  if (q === 'offline' || q === 'single') return serveGameShell('offline')(req, res);
+  next();
 });
 
 // ملف اللعبة نفسه (يُرفع لاحقاً إلى جذر المشروع باسم game.html)
