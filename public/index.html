@@ -30,6 +30,10 @@
   .btn[disabled]{opacity:.55;cursor:not-allowed}
   .btn-offline{background:linear-gradient(180deg,#4e9a2f,#3d7a25);box-shadow:inset 0 -4px 0 #0003}
   .btn-online{background:linear-gradient(180deg,#2f6fd0,#2456a3);box-shadow:inset 0 -4px 0 #0003}
+  .btn{text-decoration:none}
+  .btn-download{background:linear-gradient(180deg,#8a5cf6,#6d3fd4);box-shadow:inset 0 -4px 0 #0003}
+  .btn-zip{background:#ffffff1f;border:2px solid #ffffff33;box-shadow:none}
+  .dl-hint{margin:-2px 0 6px;font-size:12px;opacity:.65}
   .btn .icon{font-size:20px}
   .status{margin-top:14px;font-size:13px;opacity:.85;min-height:18px;line-height:1.6}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#ff6b6b;margin-inline-end:6px;vertical-align:middle}
@@ -44,6 +48,14 @@
 
     <button class="btn btn-offline" id="btnOffline"><span class="icon">🧱</span> العب أوفلاين</button>
     <button class="btn btn-online" id="btnOnline"><span class="icon">🌐</span> العب أونلاين</button>
+
+    <a class="btn btn-download" href="/download/craft-offline.html" download="craft-offline.html">
+      <span class="icon">⬇</span> تحميل اللعبة (ملف واحد)
+    </a>
+    <a class="btn btn-zip" href="/download/craft-game.zip" download="craft-game.zip">
+      <span class="icon">🗜</span> تحميل المشروع ZIP
+    </a>
+    <div class="dl-hint">الملف الأول يعمل بالنقر المزدوج بدون إنترنت ولا يحتاج سيرفر.</div>
 
     <div class="status" id="status"><span class="dot" id="dot"></span><span id="statusText">جاري الاتصال بالسيرفر…</span></div>
     <div class="note" id="note" hidden></div>
