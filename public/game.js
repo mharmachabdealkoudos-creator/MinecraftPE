@@ -698,7 +698,11 @@ document.getElementById('btnSave').addEventListener('click', () => {
   const ok = saveNow();
   addMessage('', ok ? 'تم حفظ العالم على جهازك' : 'تعذّر الحفظ في هذا المتصفح');
 });
-document.getElementById('btnHome').addEventListener('click', () => { saveNow(); location.href = '/'; });
+document.getElementById('btnHome').addEventListener('click', () => {
+  saveNow();
+  if (window.__craftStandalone) location.reload();   // نسخة الملف الواحد: لا يوجد سيرفر
+  else location.href = '/';
+});
 
 /* ================= الحلقة الرئيسية ================= */
 const clock = new THREE.Clock();
