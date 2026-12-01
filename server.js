@@ -27,6 +27,36 @@ function saveAccounts() {
   }
 }
 
+/* ================= عالم السيرفر =================
+   عالم السيرفر يُحفظ على الخادم فقط ومستقل تماماً عن أي عالم فردي على جهاز اللاعب.
+   لا يُقرأ من المتصفح ولا يُرسل إليه إلا كلقطة للقراءة. */
+const WORLD_FILE = process.env.WORLD_FILE || path.join(__dirname, 'data', 'server-world.json');
+let worldEdits = {};
+try {
+  const parsed = JSON.parse(fs.readFileSync(WORLD_FILE, 'utf8'));
+  if (parsed && parsed.edits && typeof parsed.edits === 'object') worldEdits = parsed.edits;
+} catch {
+  worldEdits = {};
+}
+let worldSaveTimer = null;
+function saveWorld() {
+  try {
+    fs.mkdirSync(path.dirname(WORLD_FILE), { recursive: true });
+    fs.writeFileSync(WORLD_FILE, JSON.stringify({ edits: worldEdits, at: Date.now() }));
+  } catch (err) {
+    console.error('تعذر حفظ عالم السيرفر:', err.message);
+  }
+}
+function scheduleWorldSave() {
+  clearTimeout(worldSaveTimer);
+  worldSaveTimer = setTimeout(saveWorld, 800);
+}
+
+// عدد مكعبات عالم السيرفر — مفيد للتحقق من أن العالم خادمي وليس محلياً
+app.get('/api/world', (req, res) => {
+  res.json({ mode: 'server', blocks: Object.keys(worldEdits).length });
+});
+
 app.use(express.static(path.join(__dirname, 'public')));
 
 // صفحتان منفصلتان: اللعب الفردي وحده، والسيرفر وحده.
@@ -130,6 +160,9 @@ io.on('connection', (socket) => {
   socket.emit('server:welcome', { name: socket.data.name, online: io.engine.clientsCount });
   socket.emit('players:list', Array.from(players.values()).filter((p) => p.id !== socket.id && p.pos));
 
+  // لقطة عالم السيرفر: كل داخل جديد يستلم نفس العالم المشترك
+  socket.emit('game:data', { type: 'world', edits: worldEdits, blocks: Object.keys(worldEdits).length });
+
   socket.broadcast.emit('game:data', {
     type: 'move',
     id: socket.id,
@@ -157,6 +190,9 @@ io.on('connection', (socket) => {
       const b = Math.floor(num(data.b));
       if (b < 0 || b > 16) return;
       out.x = x; out.y = y; out.z = z; out.b = b;
+      // تعديلات عالم السيرفر تُحفظ على الخادم وحده
+      worldEdits[`${x},${y},${z}`] = b;
+      scheduleWorldSave();
     }
 
     socket.broadcast.emit('game:data', out);
