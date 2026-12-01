@@ -22,11 +22,10 @@ fs.unlinkSync(tmpBundle);
 let html = fs.readFileSync(path.join(root, 'public', 'game.html'), 'utf8');
 
 // لا سيرفر في النسخة المحمولة: نحذف socket.io ونضع الكود المدمج مكان module
-html = html.replace(/\s*<script src="\/socket\.io\/socket\.io\.js"><\/script>/, '');
-html = html.replace(
-  '<script type="module" src="/game.js"></script>',
-  `<script>window.__craftStandalone = true;</script>\n<script>\n${bundle}\n</script>`
-);
+html = html.replace(/\s*<script src="\/socket\.io\/socket\.io\.js"><\/script>/, () => '');
+const inlineTag = `<script>window.__craftStandalone = true;</script>\n<script>\n${bundle}\n</script>`;
+// دالة إرجاع بدل نص عادي: الكود المدمج يحتوي $& و $` التي يفسّرها replace كأنماط
+html = html.replace('<script type="module" src="/game.js"></script>', () => inlineTag);
 html = html.replace('<title>Craft — اللعبة</title>', '<title>Craft — اللعبة (نسخة أوفلاين محمولة)</title>');
 
 const outFile = path.join(outDir, 'craft-offline.html');
