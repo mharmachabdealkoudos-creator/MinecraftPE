@@ -70,6 +70,10 @@
   .panel button.ghost{background:#ffffff18;box-shadow:none;border:2px solid #ffffff33}
   .hint{margin-top:12px;font-size:12px;line-height:1.8;opacity:.75;text-align:right}
   .hint kbd{background:#ffffff22;border-radius:5px;padding:1px 6px;font-family:inherit}
+
+  /* الوضع الفردي: لا دردشة ولا أي عناصر خاصة بالسيرفر */
+  html[data-mode="offline"] #chat{display:none}
+  html[data-mode="offline"] #chatInput{display:none}
 </style>
 </head>
 <body>
@@ -110,7 +114,37 @@
     </div>
   </div>
 
-<script src="/socket.io/socket.io.js"></script>
-<script type="module" src="/game.js"></script>
+<!--GAME_BOOT_START-->
+<script>
+(function () {
+  var params = new URLSearchParams(location.search);
+  var raw = (params.get('mode') || document.documentElement.getAttribute('data-mode') || 'offline').toLowerCase();
+  var mode = (raw === 'online' || raw === 'server' || raw === 'multiplayer') ? 'online' : 'offline';
+
+  window.__CRAFT_MODE__ = mode;
+  document.documentElement.setAttribute('data-mode', mode);
+  var t = document.querySelector('title');
+  if (t) t.textContent = mode === 'online' ? 'Craft — سيرفر' : 'Craft — لعب فردي';
+
+  function loadGame() {
+    var s = document.createElement('script');
+    s.type = 'module';
+    s.src = '/game.js';
+    document.body.appendChild(s);
+  }
+
+  // الوضع الفردي لا يحمّل socket.io إطلاقاً: لا اتصال بالسيرفر
+  if (mode === 'online') {
+    var lib = document.createElement('script');
+    lib.src = '/socket.io/socket.io.js';
+    lib.onload = loadGame;
+    lib.onerror = function () { window.__CRAFT_SOCKET_FAILED__ = true; loadGame(); };
+    document.body.appendChild(lib);
+  } else {
+    loadGame();
+  }
+})();
+</script>
+<!--GAME_BOOT_END-->
 </body>
 </html>

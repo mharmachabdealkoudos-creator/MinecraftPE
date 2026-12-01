@@ -466,7 +466,15 @@ chatInput.addEventListener('keydown', e => {
 });
 
 /* ================= أونلاين ================= */
-const MODE = new URLSearchParams(location.search).get('mode') === 'online' ? 'online' : 'offline';
+const MODE = (() => {
+  if (window.__CRAFT_MODE__ === 'online' || window.__CRAFT_MODE__ === 'offline') return window.__CRAFT_MODE__;
+  const q = new URLSearchParams(location.search).get('mode');
+  if (q === 'online' || q === 'server' || q === 'multiplayer') return 'online';
+  if (q === 'offline' || q === 'single') return 'offline';
+  return document.documentElement.getAttribute('data-mode') === 'online' ? 'online' : 'offline';
+})();
+const pillModeEl = document.getElementById('pillMode');
+if (pillModeEl) pillModeEl.textContent = MODE === 'online' ? 'سيرفر' : 'فردي';
 let socket = null;
 const others = new Map();
 const nameSpriteCache = new Map();
@@ -519,17 +527,20 @@ function removeOther(id) {
   if (o) { scene.remove(o.group); others.delete(id); }
 }
 
-if (MODE === 'online' && window.io) {
+if (MODE === 'online' && !window.io) {
+  if (pillModeEl) pillModeEl.textContent = 'سيرفر — تعذر التحميل';
+  addMessage('', 'تعذر تحميل مكتبة السيرفر. تحقق من الاتصال ثم أعد تحميل الصفحة.');
+} else if (MODE === 'online' && window.io) {
   socket = io({ transports: ['websocket', 'polling'] });
 
   socket.on('connect', () => {
     addMessage('', 'تم الاتصال بالسيرفر — أنت أونلاين الآن');
-    document.getElementById('pillMode').textContent = 'أونلاين';
+    document.getElementById('pillMode').textContent = 'سيرفر ✓';
     document.getElementById('pillMode').classList.add('on');
   });
   socket.on('disconnect', () => {
     addMessage('', 'انقطع الاتصال بالسيرفر');
-    document.getElementById('pillMode').textContent = 'أوفلاين';
+    document.getElementById('pillMode').textContent = 'سيرفر — منقطع';
     document.getElementById('pillMode').classList.remove('on');
   });
   socket.on('players:list', list => {
@@ -820,7 +831,9 @@ function spawnPlayerIfFloating() {
   }
 }
 
-addMessage('', MODE === 'online' ? 'وضع أونلاين — بانتظار الاتصال…' : 'وضع أوفلاين — عالمك محفوظ على جهازك');
+addMessage('', MODE === 'online'
+  ? 'وضع السيرفر — بانتظار الاتصال…'
+  : 'لعب فردي — بدون سيرفر — عالمك محفوظ على جهازك');
 if (!touchMode) addMessage('', 'اضغط على الشاشة للبدء (الفأرة للنظر)');
 showMenu(true);
 
