@@ -806,9 +806,6 @@ window.__craft = {
 
 generateWorld(1);
 if (!loadSave()) spawnPlayer();
-if (loadSave()) {
-  // لو كانت القطرات قد أُضيفت بعد التوليد، أعد بناء القطع
-}
 for (let cx = 0; cx < WX; cx++) for (let cz = 0; cz < WZ; cz++) buildChunk(cx, cz);
 spawnPlayerIfFloating();
 buildHotbar();
