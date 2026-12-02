@@ -192,7 +192,7 @@ io.on('connection', (socket) => {
     }
 
     if (data.type === 'block') {
-      const x = Math.floor(num(data.x)), y = Math.floor(num.y), z = Math.floor(num.z);
+      const x = Math.floor(num(data.x)), y = Math.floor(num(data.y)), z = Math.floor(num(data.z));
       const b = Math.floor(num(data.b));
       if (b < 0 || b > 16) return;
       out.x = x; out.y = y; out.z = z; out.b = b;
