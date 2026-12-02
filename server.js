@@ -173,6 +173,12 @@ io.on('connection', (socket) => {
   socket.on('game:data', (data) => {
     if (!data || typeof data !== 'object') return;
 
+    // لقطة العالم تُطلب من العميل بعد تسجيل مستمعيه، فلا تضيع بسبب ترتيب الاتصال
+    if (data.type === 'world:request') {
+      socket.emit('game:data', { type: 'world', edits: worldEdits, blocks: Object.keys(worldEdits).length });
+      return;
+    }
+
     // هوية المرسل تُضاف في السيرفر ولا يُسمح للعميل بانتحالها
     const out = { ...data, id: socket.id, name: socket.data.name };
     if (data.type === 'chat' && typeof data.text === 'string') out.text = data.text.slice(0, 300);
