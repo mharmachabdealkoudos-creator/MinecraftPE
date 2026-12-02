@@ -656,7 +656,8 @@ let lastName = '';
 function startOnline(name) {
   lastName = name || lastName;
   setNet('wait', 'جارٍ الاتصال بالسيرفر…');
-  socket = io({ transports: ['websocket', 'polling'], auth: { mode: 'guest', username: name } });
+  // polling أولاً لأن بعض الوسطاء يرفضون ترقية WebSocket؛ ثم تُحاول الترقية تلقائياً
+  socket = io({ transports: ['polling', 'websocket'], tryAllTransports: true, upgrade: true, auth: { mode: 'guest', username: name } });
 
   socket.on('connect', () => {
     onlineCount = Math.max(1, onlineCount);
