@@ -79,6 +79,13 @@ const waitReady = page => page.waitForFunction(
     /* ---------- 2) عالم السيرفر عبر بروتوكول socket الحقيقي ---------- */
     await page.goto(`${BASE}/server.html`, { waitUntil: 'load' });
     await waitReady(page);
+
+    // شاشة كتابة الاسم تسبق الدخول للسيرفر
+    const gateText = await page.locator('#nameGate').innerText().catch(() => '');
+    check('شاشة كتابة الاسم تظهر قبل الدخول للسيرفر', gateText.includes('اكتب اسمك'), gateText.trim().slice(0, 60));
+    await page.fill('#nameInput', 'ستيف');
+    await page.click('#nameGo');
+    await page.waitForSelector('#nameGate', { state: 'detached', timeout: 10000 }).catch(() => {});
     await page.evaluate(() => new Promise((resolve, reject) => {
       const s = io();
       s.on('connect', () => {
@@ -95,6 +102,12 @@ const waitReady = page => page.waitForFunction(
 
     await page.reload({ waitUntil: 'load' });
     await waitReady(page);
+    // بعد كل دخول للسيرفر نكتب الاسم من جديد
+    await page.waitForSelector('#nameGate', { timeout: 10000 }).catch(() => {});
+    if (await page.locator('#nameInput').count()) {
+      await page.fill('#nameInput', 'ستيف');
+      await page.click('#nameGo');
+    }
     // ننتظر وصول لقطة عالم السيرفر بعد الاتصال بدل مدة ثابتة
     await page.waitForFunction(() => {
       const el = document.getElementById('worldInfo');
