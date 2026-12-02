@@ -271,7 +271,7 @@ const player = {
   pos: new THREE.Vector3(SX / 2 + 0.5, 0, SZ / 2 + 0.5),
   vel: new THREE.Vector3(),
   yaw: Math.PI * 0.25,
-  pitch: -0.15,
+  pitch: -0.35,
   onGround: false,
   inWater: false,
 };
@@ -304,6 +304,8 @@ function collides(px, py, pz) {
 /* ================= مدخلات ================= */
 const keys = new Set();
 let pointerLocked = false;
+let lockUnavailable = false; // المتصفح رفض قفل المؤشر — البناء يستمر بالنقر
+let hadLock = false;
 let selected = GRASS;
 let paused = false;
 let touchMode = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -353,15 +355,23 @@ const canvasEl = renderer.domElement;
 
 canvasEl.addEventListener('mousedown', e => {
   if (paused) return;
-  if (!pointerLocked && !touchMode) { canvasEl.requestPointerLock(); return; }
+  // نطلب قفل المؤشر إن كان متاحاً، لكن لا نمنع البناء إذا رفضه المتصفح
+  // (بعض المتصفحات والبيئات المدمجة ترفض القفل، فيبقى اللاعب قادراً على البناء)
+  if (!pointerLocked && !touchMode && !lockUnavailable) {
+    try { canvasEl.requestPointerLock(); } catch { lockUnavailable = true; }
+  }
   if (e.button === 0) breakBlock();
   else if (e.button === 2) placeBlock();
 });
 canvasEl.addEventListener('contextmenu', e => e.preventDefault());
 
+document.addEventListener('pointerlockerror', () => { lockUnavailable = true; });
+
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvasEl;
-  if (!pointerLocked && !paused && !touchMode) showMenu(true);
+  if (pointerLocked) { hadLock = true; return; }
+  // القائمة تُفتح عند فقدان قفل كان ممسوكاً (Esc)، لا عند رفض المتصفح للقفل
+  if (hadLock && !paused && !touchMode) showMenu(true);
 });
 
 document.addEventListener('mousemove', e => {
