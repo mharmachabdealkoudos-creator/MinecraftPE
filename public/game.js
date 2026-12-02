@@ -306,6 +306,7 @@ const keys = new Set();
 let pointerLocked = false;
 let lockUnavailable = false; // المتصفح رفض قفل المؤشر — البناء يستمر بالنقر
 let hadLock = false;
+let lockGraceUntil = 0; // نتجاهل حركة الفأرة القفزية لحظة القفل
 let selected = GRASS;
 let paused = false;
 let touchMode = 'ontouchstart' in window || navigator.maxTouchPoints > 0;
@@ -369,15 +370,19 @@ document.addEventListener('pointerlockerror', () => { lockUnavailable = true; })
 
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvasEl;
-  if (pointerLocked) { hadLock = true; return; }
+  if (pointerLocked) { hadLock = true; lockGraceUntil = performance.now() + 250; return; }
   // القائمة تُفتح عند فقدان قفل كان ممسوكاً (Esc)، لا عند رفض المتصفح للقفل
   if (hadLock && !paused && !touchMode) showMenu(true);
 });
 
 document.addEventListener('mousemove', e => {
   if (!pointerLocked) return;
-  player.yaw -= e.movementX * 0.0026;
-  player.pitch -= e.movementY * 0.0026;
+  // عند القفل يقفز المؤشر إلى المركز فيصل حدث حركة ضخم — نتجاهله حتى لا تنقلب الكاميرا
+  if (performance.now() < lockGraceUntil) return;
+  const dx = Math.max(-120, Math.min(120, e.movementX || 0));
+  const dy = Math.max(-120, Math.min(120, e.movementY || 0));
+  player.yaw -= dx * 0.0026;
+  player.pitch -= dy * 0.0026;
   player.pitch = Math.max(-1.54, Math.min(1.54, player.pitch));
 });
 
