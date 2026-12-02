@@ -386,6 +386,12 @@ document.addEventListener('mousemove', e => {
   player.pitch = Math.max(-1.54, Math.min(1.54, player.pitch));
 });
 
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName) || '';
+  if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+  if (e.code === 'KeyV') thirdPerson = !thirdPerson;   // تبديل منظور الشخصية
+});
+
 /* لمس */
 let lookTouch = null;
 canvasEl.addEventListener('touchstart', e => {
@@ -491,22 +497,63 @@ const MODE = (() => {
 const pillModeEl = document.getElementById('pillMode');
 if (pillModeEl) pillModeEl.textContent = MODE === 'online' ? 'سيرفر' : 'فردي';
 let socket = null;
+let thirdPerson = false;   // منظور الشخصية (V)
+let selfAvatar = null;     // مجسم اللاعب نفسه (ستيف) في المنظور الثالث
 const others = new Map();
 const nameSpriteCache = new Map();
 
-function makeAvatar(name) {
+function makeAvatar(name, showLabel = true) {
   const g = new THREE.Group();
-  const body = new THREE.Mesh(
-    new THREE.BoxGeometry(0.6, 1.2, 0.4),
-    new THREE.MeshBasicMaterial({ color: 0x3a6fd8 })
-  );
-  body.position.y = 0.9;
-  const head = new THREE.Mesh(
-    new THREE.BoxGeometry(0.5, 0.5, 0.5),
-    new THREE.MeshBasicMaterial({ color: 0xe8b98a })
-  );
-  head.position.y = 1.75;
-  g.add(body, head);
+  const SKIN = 0xc79a6b, SHIRT = 0x00a8a8, PANTS = 0x3b3b8f, SHOE = 0x40404a;
+
+  // وجه ستيف مرسوم على نسيج: شعر بني، عينان زرقاوان، فم
+  const fv = document.createElement('canvas');
+  fv.width = 64; fv.height = 64;
+  const fc = fv.getContext('2d');
+  fc.fillStyle = '#c79a6b'; fc.fillRect(0, 0, 64, 64);
+  fc.fillStyle = '#3b2a1a'; fc.fillRect(0, 0, 64, 16);
+  fc.fillStyle = '#3b2a1a'; fc.fillRect(0, 16, 6, 10); fc.fillRect(58, 16, 6, 10);
+  fc.fillStyle = '#ffffff'; fc.fillRect(10, 26, 16, 9); fc.fillRect(38, 26, 16, 9);
+  fc.fillStyle = '#4a5cc4'; fc.fillRect(17, 26, 9, 9); fc.fillRect(38, 26, 9, 9);
+  fc.fillStyle = '#8a5a3b'; fc.fillRect(20, 46, 24, 5);
+  fc.fillStyle = '#3b2a1a'; fc.fillRect(22, 40, 20, 4);
+  const faceTex = new THREE.CanvasTexture(fv);
+  faceTex.colorSpace = THREE.SRGBColorSpace;
+
+  const skinMat = new THREE.MeshBasicMaterial({ color: SKIN });
+  const faceMat = new THREE.MeshBasicMaterial({ map: faceTex });
+  // ترتيب أوجه الصندوق: +x, -x, +y, -y, +z, -z — الوجه الأمامي هو -z
+  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5),
+    [skinMat, skinMat, skinMat, skinMat, skinMat, faceMat]);
+  head.position.y = 1.71;
+
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.72, 0.26),
+    new THREE.MeshBasicMaterial({ color: SHIRT }));
+  body.position.y = 1.09;
+
+  const armGeo = new THREE.BoxGeometry(0.2, 0.72, 0.22);
+  const armMat = new THREE.MeshBasicMaterial({ color: SKIN });
+  const armL = new THREE.Mesh(armGeo, armMat);
+  armL.position.set(-0.36, 1.09, 0);
+  const armR = new THREE.Mesh(armGeo, armMat);
+  armR.position.set(0.36, 1.09, 0);
+
+  const legGeo = new THREE.BoxGeometry(0.2, 0.66, 0.22);
+  const legMat = new THREE.MeshBasicMaterial({ color: PANTS });
+  const legL = new THREE.Mesh(legGeo, legMat);
+  legL.position.set(-0.13, 0.36, 0);
+  const legR = new THREE.Mesh(legGeo, legMat);
+  legR.position.set(0.13, 0.36, 0);
+
+  const shoeGeo = new THREE.BoxGeometry(0.2, 0.08, 0.26);
+  const shoeMat = new THREE.MeshBasicMaterial({ color: SHOE });
+  const shoeL = new THREE.Mesh(shoeGeo, shoeMat);
+  shoeL.position.set(-0.13, 0.04, 0.02);
+  const shoeR = new THREE.Mesh(shoeGeo, shoeMat);
+  shoeR.position.set(0.13, 0.04, 0.02);
+
+  g.add(head, body, armL, armR, legL, legR, shoeL, shoeR);
+  if (!showLabel) return g;
 
   const cv = document.createElement('canvas');
   cv.width = 256; cv.height = 64;
@@ -542,11 +589,44 @@ function removeOther(id) {
   if (o) { scene.remove(o.group); others.delete(id); }
 }
 
+/* ================= اسم اللاعب قبل دخول السيرفر ================= */
+const NAME_KEY = 'craft_player_name';
+
+function askName() {
+  let old = '';
+  try { old = localStorage.getItem(NAME_KEY) || ''; } catch { /* التخزين غير متاح */ }
+  const wrap = document.createElement('div');
+  wrap.id = 'nameGate';
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(6,10,18,.86);font-family:system-ui,Arial,sans-serif;direction:rtl';
+  wrap.innerHTML = '<div style="background:#141c28;border:1px solid #2b3a50;border-radius:16px;padding:26px 24px;max-width:340px;width:88%;text-align:center;color:#e8eef7">'
+    + '<div style="font-size:20px;font-weight:700;margin-bottom:6px">اكتب اسمك</div>'
+    + '<div style="font-size:13px;color:#93a4bb;margin-bottom:16px">سيظهر اسمك للاعبين الآخرين داخل السيرفر</div>'
+    + '<input id="nameInput" maxlength="16" value="' + old.replace(/"/g, '&quot;') + '" placeholder="مثال: ستيف" style="width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:1px solid #2b3a50;background:#0d1420;color:#e8eef7;font-size:16px;text-align:center;outline:none" />'
+    + '<button id="nameGo" style="margin-top:14px;width:100%;padding:12px;border:0;border-radius:10px;background:#3a6fd8;color:#fff;font-size:16px;font-weight:700;cursor:pointer">دخول السيرفر</button>'
+    + '</div>';
+  document.body.appendChild(wrap);
+  const input = wrap.querySelector('#nameInput');
+  const go = () => {
+    const name = (input.value || '').trim().slice(0, 16) || 'لاعب';
+    try { localStorage.setItem(NAME_KEY, name); } catch { /* التخزين غير متاح */ }
+    wrap.remove();
+    startOnline(name);
+  };
+  wrap.querySelector('#nameGo').addEventListener('click', go);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+  setTimeout(() => input.focus(), 60);
+}
+
 if (MODE === 'online' && !window.io) {
   if (pillModeEl) pillModeEl.textContent = 'سيرفر — تعذر التحميل';
   addMessage('', 'تعذر تحميل مكتبة السيرفر. تحقق من الاتصال ثم أعد تحميل الصفحة.');
 } else if (MODE === 'online' && window.io) {
-  socket = io({ transports: ['websocket', 'polling'] });
+  // لا نتصل بالسيرفر قبل أن يكتب اللاعب اسمه
+  askName();
+}
+
+function startOnline(name) {
+  socket = io({ transports: ['websocket', 'polling'], auth: { mode: 'guest', username: name } });
 
   socket.on('connect', () => {
     addMessage('', 'تم الاتصال بالسيرفر — أنت أونلاين الآن');
@@ -835,8 +915,21 @@ function updatePlayer(dt) {
 
   if (player.pos.y < -8) spawnPlayer();
 
-  camera.position.set(player.pos.x, player.pos.y + EYE, player.pos.z);
-  camera.rotation.set(player.pitch, player.yaw, 0);
+  if (thirdPerson) {
+    // منظور ثالث: نرى شخصية ستيف الخاصة بنا من الخلف
+    if (!selfAvatar) { selfAvatar = makeAvatar(null, false); scene.add(selfAvatar); }
+    selfAvatar.visible = true;
+    selfAvatar.position.set(player.pos.x, player.pos.y, player.pos.z);
+    selfAvatar.rotation.y = player.yaw;
+    const dist = 3.4, cp = Math.cos(player.pitch), sp = Math.sin(player.pitch);
+    const fx = -Math.sin(player.yaw) * cp, fy = sp, fz = -Math.cos(player.yaw) * cp;
+    camera.position.set(player.pos.x - fx * dist, player.pos.y + EYE - fy * dist, player.pos.z - fz * dist);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+  } else {
+    if (selfAvatar) selfAvatar.visible = false;
+    camera.position.set(player.pos.x, player.pos.y + EYE, player.pos.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+  }
 }
 
 const pillInfo = document.getElementById('pillInfo');
