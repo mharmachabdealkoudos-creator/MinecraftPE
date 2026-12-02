@@ -95,7 +95,11 @@ const waitReady = page => page.waitForFunction(
 
     await page.reload({ waitUntil: 'load' });
     await waitReady(page);
-    await page.waitForTimeout(1200);
+    // ننتظر وصول لقطة عالم السيرفر بعد الاتصال بدل مدة ثابتة
+    await page.waitForFunction(() => {
+      const el = document.getElementById('worldInfo');
+      return !!el && el.textContent.includes('1 مكعب');
+    }, null, { timeout: 20000 }).catch(() => {});
     const serverReload = await page.evaluate(() => document.getElementById('worldInfo').textContent.trim());
     check('بناء السيرفر يبقى بعد الخروج والعودة', serverReload.includes('1 مكعب'), serverReload);
 
