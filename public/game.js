@@ -451,6 +451,27 @@ document.getElementById('tPlace').addEventListener('touchstart', e => { e.preven
 const chatLog = document.getElementById('chatLog');
 const chatInput = document.getElementById('chatInput');
 
+/* ================= حالة الاتصال بالسيرفر ================= */
+let onlineCount = 1;
+
+function setNet(state, text, count) {
+  const bar = document.getElementById('netBar');
+  if (bar) bar.classList.toggle('on', state === 'on');
+  const t = document.getElementById('netText');
+  if (t) t.textContent = text;
+  const p = document.getElementById('netPlayers');
+  if (p) {
+    p.textContent = (typeof count === 'number' && count > 0)
+      ? (count === 1 ? '— لاعب واحد' : '— ' + count + ' لاعبين')
+      : '';
+  }
+  const pill = document.getElementById('pillMode');
+  if (pill && document.documentElement.getAttribute('data-mode') === 'online') {
+    pill.textContent = state === 'on' ? 'سيرفر ✓' : (state === 'wait' ? 'سيرفر…' : 'سيرفر — غير متصل');
+    pill.classList.toggle('on', state === 'on');
+  }
+}
+
 function addMessage(name, text) {
   const div = document.createElement('div');
   div.className = 'msg';
@@ -466,10 +487,10 @@ function addMessage(name, text) {
 }
 
 function openChat() {
-  if (touchMode) return;
   document.exitPointerLock?.();
   chatInput.classList.add('show');
   chatInput.focus();
+  setTimeout(() => chatInput.focus(), 30);
 }
 chatInput.addEventListener('keydown', e => {
   if (e.key === 'Enter') {
@@ -478,13 +499,18 @@ chatInput.addEventListener('keydown', e => {
     chatInput.classList.remove('show');
     chatInput.blur();
     if (text) sendChat(text);
-    canvasEl.requestPointerLock?.();
+    if (!touchMode) canvasEl.requestPointerLock?.();
   } else if (e.key === 'Escape') {
     chatInput.value = '';
     chatInput.classList.remove('show');
     chatInput.blur();
   }
 });
+
+const chatBtnEl = document.getElementById('chatBtn');
+const chatHeadEl = document.getElementById('chatHead');
+if (chatBtnEl) chatBtnEl.addEventListener('click', e => { e.preventDefault(); openChat(); });
+if (chatHeadEl) chatHeadEl.addEventListener('click', () => openChat());
 
 /* ================= أونلاين ================= */
 const MODE = (() => {
@@ -625,23 +651,36 @@ if (MODE === 'online' && !window.io) {
   askName();
 }
 
+let lastName = '';
+
 function startOnline(name) {
+  lastName = name || lastName;
+  setNet('wait', 'جارٍ الاتصال بالسيرفر…');
   socket = io({ transports: ['websocket', 'polling'], auth: { mode: 'guest', username: name } });
 
   socket.on('connect', () => {
+    onlineCount = Math.max(1, onlineCount);
+    setNet('on', 'متصل بالسيرفر', onlineCount);
     addMessage('', 'تم الاتصال بالسيرفر — أنت أونلاين الآن');
-    document.getElementById('pillMode').textContent = 'سيرفر ✓';
-    document.getElementById('pillMode').classList.add('on');
     // نطلب لقطة العالم بعد تسجيل المستمعين حتى لا يضيع عالم السيرفر عند الدخول
     socket.emit('game:data', { type: 'world:request' });
   });
   socket.on('disconnect', () => {
-    addMessage('', 'انقطع الاتصال بالسيرفر');
-    document.getElementById('pillMode').textContent = 'سيرفر — منقطع';
-    document.getElementById('pillMode').classList.remove('on');
+    setNet('off', 'غير متصل بالسيرفر — اضغط هنا لإعادة المحاولة');
+    addMessage('', 'انقطع الاتصال بالسيرفر — اضغط شريط الحالة لإعادة الاتصال');
+  });
+  socket.on('connect_error', () => {
+    setNet('off', 'تعذر الاتصال بالسيرفر — اضغط لإعادة المحاولة');
+  });
+  socket.on('server:welcome', d => {
+    if (d && typeof d.online === 'number' && d.online > 0) onlineCount = d.online;
+    setNet('on', 'متصل بالسيرفر', onlineCount);
   });
   socket.on('players:list', list => {
-    (list || []).forEach(p => { if (p && p.id && p.id !== socket.id) upsertOther(p.id, p.name, p.x || 0, p.y || 0, p.z || 0, p.yaw || 0); });
+    const arr = Array.isArray(list) ? list : [];
+    onlineCount = Math.max(1, arr.length + 1);
+    setNet('on', 'متصل بالسيرفر', onlineCount);
+    arr.forEach(p => { if (p && p.id && p.id !== socket.id) upsertOther(p.id, p.name, p.x || 0, p.y || 0, p.z || 0, p.yaw || 0); });
   });
   socket.on('game:data', msg => {
     if (!msg || !msg.type) return;
@@ -649,9 +688,20 @@ function startOnline(name) {
     else if (msg.type === 'block') applyRemoteBlock(msg.x, msg.y, msg.z, msg.b);
     else if (msg.type === 'world') applyServerWorld(msg.edits || {});
     else if (msg.type === 'chat') addMessage(msg.name, msg.text);
-    else if (msg.type === 'leave') removeOther(msg.id);
+    else if (msg.type === 'leave') { removeOther(msg.id); onlineCount = Math.max(1, onlineCount - 1); setNet('on', 'متصل بالسيرفر', onlineCount); }
   });
 }
+
+/* الضغط على شريط الحالة يعيد الاتصال عند الانقطاع */
+const netBarEl = document.getElementById('netBar');
+if (netBarEl) netBarEl.addEventListener('click', () => {
+  if (MODE !== 'online') return;
+  if (socket && socket.connected) { addMessage('', 'أنت متصل بالسيرفر ✓'); return; }
+  setNet('wait', 'جارٍ إعادة الاتصال بالسيرفر…');
+  if (socket) socket.connect();
+  else if (window.io && lastName) startOnline(lastName);
+  else location.reload();
+});
 
 let lastNetSend = 0;
 function netTick(now) {
