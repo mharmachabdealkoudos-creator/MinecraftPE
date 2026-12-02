@@ -552,6 +552,8 @@ if (MODE === 'online' && !window.io) {
     addMessage('', 'تم الاتصال بالسيرفر — أنت أونلاين الآن');
     document.getElementById('pillMode').textContent = 'سيرفر ✓';
     document.getElementById('pillMode').classList.add('on');
+    // نطلب لقطة العالم بعد تسجيل المستمعين حتى لا يضيع عالم السيرفر عند الدخول
+    socket.emit('game:data', { type: 'world:request' });
   });
   socket.on('disconnect', () => {
     addMessage('', 'انقطع الاتصال بالسيرفر');
