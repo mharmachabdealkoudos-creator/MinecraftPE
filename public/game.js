@@ -355,6 +355,65 @@ addEventListener('keyup', e => {
 
 const canvasEl = renderer.domElement;
 
+/* ===== الضغط حسب القوة: ضغطة خفيفة تبني، والضغط المستمر (بقوة) يكسر ===== */
+const HOLD_MS = 260;         // مدة الضغط التي تعني «بقوة»
+const HOLD_REPEAT_MS = 240;  // تكرار الكسر ما دام الضغط مستمراً
+const pressGauge = document.getElementById('pressGauge');
+const pressFill = document.getElementById('pressFill');
+const actToast = document.getElementById('actToast');
+let pressActive = false, pressStart = 0, pressBroke = false;
+let holdTimer = null, repeatTimer = null, toastTimer = null;
+
+function setGauge(on, ratio) {
+  if (!pressGauge) return;
+  pressGauge.classList.toggle('on', !!on);
+  if (pressFill) pressFill.style.width = Math.round(Math.max(0, Math.min(1, ratio || 0)) * 100) + '%';
+}
+
+function flashAction(text) {
+  if (!actToast) return;
+  actToast.textContent = text;
+  actToast.classList.add('on');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => actToast.classList.remove('on'), 900);
+}
+
+function beginPress() {
+  if (pressActive) return;
+  pressActive = true;
+  pressStart = performance.now();
+  pressBroke = false;
+  setGauge(true, 0);
+  const tick = () => {
+    if (!pressActive || pressBroke) return;
+    setGauge(true, (performance.now() - pressStart) / HOLD_MS);
+    if (pressActive) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  holdTimer = setTimeout(() => {
+    if (!pressActive) return;
+    pressBroke = true;
+    setGauge(true, 1);
+    breakBlock();
+    flashAction('⛏️ كُسر المكعب');
+    repeatTimer = setInterval(() => { if (pressActive) breakBlock(); }, HOLD_REPEAT_MS);
+  }, HOLD_MS);
+}
+
+function endPress() {
+  if (!pressActive) return;
+  pressActive = false;
+  clearTimeout(holdTimer);
+  clearInterval(repeatTimer);
+  holdTimer = repeatTimer = null;
+  setGauge(false, 0);
+  if (pressBroke) return;                        // الكسر تمّ أثناء الضغط المستمر
+  if (performance.now() - pressStart < HOLD_MS) {
+    placeBlock();                                 // ضغطة خفيفة = بناء
+    flashAction('🧱 بُني مكعب');
+  }
+}
+
 canvasEl.addEventListener('mousedown', e => {
   if (paused) return;
   // نطلب قفل المؤشر إن كان متاحاً، لكن لا نمنع البناء إذا رفضه المتصفح
@@ -362,9 +421,12 @@ canvasEl.addEventListener('mousedown', e => {
   if (!pointerLocked && !touchMode && !lockUnavailable) {
     try { canvasEl.requestPointerLock(); } catch { lockUnavailable = true; }
   }
-  if (e.button === 0) breakBlock();
-  else if (e.button === 2) placeBlock();
+  if (e.button === 0) beginPress();
+  else if (e.button === 2) { placeBlock(); flashAction('🧱 بُني مكعب'); }
 });
+canvasEl.addEventListener('mouseup', e => { if (e.button === 0) endPress(); });
+canvasEl.addEventListener('mouseleave', () => endPress());
+document.addEventListener('mouseup', e => { if (e.button === 0) endPress(); });
 canvasEl.addEventListener('contextmenu', e => e.preventDefault());
 
 document.addEventListener('pointerlockerror', () => { lockUnavailable = true; });
@@ -372,6 +434,7 @@ document.addEventListener('pointerlockerror', () => { lockUnavailable = true; })
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvasEl;
   if (pointerLocked) { hadLock = true; lockGraceUntil = performance.now() + 250; return; }
+  endPress(); // فقدنا القفل (Esc) فلا نترك ضغطاً معلّقاً يكسر مكعبات
   // القائمة تُفتح عند فقدان قفل كان ممسوكاً (Esc)، لا عند رفض المتصفح للقفل
   // ولا تُفتح عند فتح الدردشة لأن فقدان القفل هناك متعمّد
   const ci = document.getElementById('chatInput');

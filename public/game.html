@@ -25,6 +25,19 @@
   #crosshair::before{left:50%;top:0;width:2px;height:100%;margin-left:-1px}
   #crosshair::after{top:50%;left:0;height:2px;width:100%;margin-top:-1px}
 
+  /* مؤشر قوة الضغط: يمتلئ أثناء الاستمرار حتى يتحوّل إلى كسر */
+  #pressGauge{position:fixed;left:50%;top:calc(50% + 20px);width:78px;height:8px;margin-left:-39px;
+    border-radius:6px;background:#00000077;border:1px solid #ffffff66;z-index:6;opacity:0;
+    pointer-events:none;transition:opacity .12s;overflow:hidden}
+  #pressGauge.on{opacity:1}
+  #pressFill{height:100%;width:0;border-radius:6px;
+    background:linear-gradient(90deg,#6ee06e,#ffd34d,#ff6b6b);transition:width .04s linear}
+  #actToast{position:fixed;left:50%;top:calc(50% + 38px);transform:translateX(-50%);
+    background:#17212bdd;color:#fff;border:2px solid #ffffff44;border-radius:10px;padding:5px 10px;
+    font-size:12.5px;font-weight:700;z-index:6;pointer-events:none;opacity:0;white-space:nowrap;
+    transition:opacity .15s}
+  #actToast.on{opacity:1}
+
   #hotbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);display:flex;gap:6px;
     z-index:6;padding:6px;background:#17212bb0;border:2px solid #ffffff44;border-radius:14px}
   .slot{width:48px;height:48px;border-radius:10px;border:2px solid #ffffff33;background:#00000033;
@@ -96,6 +109,8 @@
 <body>
   <div id="game"></div>
   <div id="crosshair"></div>
+  <div id="pressGauge"><div id="pressFill"></div></div>
+  <div id="actToast"></div>
 
   <div id="top">
     <div class="pill" id="pillMode">أوفلاين</div>
@@ -137,7 +152,7 @@
       <button class="ghost" id="btnHome">الرجوع لشاشة البداية</button>
       <div class="hint">
         <kbd>WASD</kbd> الحركة · <kbd>مسافة</kbd> قفز · <kbd>الفأرة</kbd> النظر<br>
-        <kbd>زر أيسر</kbd> تكسير · <kbd>زر أيمن</kbd> بناء · <kbd>1-6</kbd> اختيار المكعب<br>
+        <kbd>زر أيسر خفيف</kbd> بناء · <kbd>زر أيسر مستمر</kbd> تكسير · <kbd>1-6</kbd> اختيار المكعب<br>
         <kbd>T</kbd> الدردشة · <kbd>V</kbd> منظور الشخصية · <kbd>Esc</kbd> إيقاف مؤقت
       </div>
     </div>
